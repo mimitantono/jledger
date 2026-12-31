@@ -1,6 +1,7 @@
 package com.company.jledger.model;
 
 import java.math.BigDecimal;
+import java.math.MathContext;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -14,6 +15,8 @@ import lombok.extern.log4j.Log4j;
 @Builder
 @Getter
 public class Transaction {
+
+  private static final MathContext RATE_PRECISION = new MathContext(6);
 
   private final LocalDate date;
   private final String description;
@@ -36,11 +39,41 @@ public class Transaction {
       log.error("From and to account cannot be the same");
       return false;
     }
+    if (isExchange()) {
+      if (fromAmount.getBigDecimal().signum() * toAmount.getBigDecimal().signum() >= 0) {
+        log.error("Exchanged amounts must be non-zero and have opposite signs");
+        return false;
+      }
+      return true;
+    }
     if (fromAmount.getBigDecimal().add(toAmount.getBigDecimal()).compareTo(BigDecimal.ZERO) != 0) {
       log.error("From and to amount must be balanced");
       return false;
     }
     return true;
+  }
+
+  /**
+   * An exchange has a different currency on each side. The two amounts imply the exchange rate.
+   */
+  public boolean isExchange() {
+    return !fromAmount.getCurrency().equals(toAmount.getCurrency());
+  }
+
+  /**
+   * Describes the implied rate of a valid exchange, e.g. "1 USD = 10 NOK". The base is the currency
+   * with the smaller amount, so the rate is never below 1.
+   */
+  public String describeImpliedRate() {
+    BigDecimal from = fromAmount.getBigDecimal().abs();
+    BigDecimal to = toAmount.getBigDecimal().abs();
+    boolean toIsBase = to.compareTo(from) <= 0;
+    BigDecimal rate = toIsBase
+        ? from.divide(to, RATE_PRECISION)
+        : to.divide(from, RATE_PRECISION);
+    Currency base = toIsBase ? toAmount.getCurrency() : fromAmount.getCurrency();
+    Currency quote = toIsBase ? fromAmount.getCurrency() : toAmount.getCurrency();
+    return "1 " + base + " = " + rate.stripTrailingZeros().toPlainString() + " " + quote;
   }
 
   /**

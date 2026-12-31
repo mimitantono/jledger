@@ -103,6 +103,43 @@ class TransactionImporterTest {
     assertEquals(LocalDate.of(2020, 2, 1), importer.getTransactions().get(0).getDate());
   }
 
+  @ParameterizedTest
+  @CsvSource({
+      "-1000 NOK,100 USD,1 USD = 10 NOK",
+      "-100 USD,1000 NOK,1 USD = 10 NOK",
+      "-1000 NOK,95.5 USD,1 USD = 10.4712 NOK",
+      "100 USD,-100 NOK,1 NOK = 1 USD"})
+  void acceptsExchangeAndDescribesImpliedRate(String from, String to, String expectedRate) {
+    TransactionImporter importer = new TransactionImporter(defaultCurrency, importFormat);
+
+    List<FailConversion> failures = importer.readTransactions(Collections.singletonList(
+        "01.02.2020,FX,Assets:A," + from + ",Assets:B," + to));
+
+    assertTrue(failures.isEmpty(), () -> "Unexpected failures: " + failures);
+    assertEquals(expectedRate, importer.getTransactions().get(0).describeImpliedRate());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {
+      "-1000 NOK,Assets:B,-100 USD",
+      "-1000 NOK,Assets:B,0 USD",
+      "0 NOK,Assets:B,100 USD",
+      "-1000 NOK,Assets:B,100 NOK"})
+  void rejectsInvalidAmountPairs(String amounts) {
+    assertRejected("01.02.2020,FX,Assets:A," + amounts);
+  }
+
+  @Test
+  void toAmountWithoutCurrencyInheritsFromCurrency() {
+    TransactionImporter importer = new TransactionImporter(defaultCurrency, importFormat);
+
+    importer.readTransactions(Collections.singletonList(
+        "01.02.2020,Food,Assets:Bank,-100 EUR,Expenses:Food,100"));
+
+    Transaction transaction = importer.getTransactions().get(0);
+    assertEquals(new Currency("EUR"), transaction.getToAmount().getCurrency());
+  }
+
   private void assertRejected(String line) {
     TransactionImporter importer = new TransactionImporter(defaultCurrency, importFormat);
 

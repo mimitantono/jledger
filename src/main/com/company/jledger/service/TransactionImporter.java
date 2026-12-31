@@ -56,11 +56,11 @@ public class TransactionImporter {
     List<String> columns = SPLITTER.splitToList(s);
     LocalDate localDate = extractDate(columns.get(0));
     Account fromAccount = extractAccount(columns.get(2));
-    Amount fromAmount = extractAmount(columns.get(3));
+    Amount fromAmount = extractAmount(columns.get(3), defaultCurrency);
     Account toAccount = extractAccount(columns.get(4));
     Amount toAmount = fromAmount.reverse();
     if (columns.size() > 5) {
-      toAmount = extractAmount(columns.get(5));
+      toAmount = extractAmount(columns.get(5), fromAmount.getCurrency());
     }
     Transaction transaction = Transaction.builder()
         .date(localDate)
@@ -73,17 +73,21 @@ public class TransactionImporter {
     if (!transaction.isValid()) {
       throw new IllegalArgumentException("Invalid transaction");
     }
+    if (transaction.isExchange()) {
+      log.info("Exchange on " + localDate + " (" + transaction.getDescription() + "): "
+          + transaction.describeImpliedRate());
+    }
     return transaction;
   }
 
-  private Amount extractAmount(String column) {
+  private Amount extractAmount(String column, Currency fallbackCurrency) {
     Matcher matcher = AMOUNT.matcher(column.trim());
     if (!matcher.matches()) {
       throw new IllegalArgumentException("Invalid amount: " + column);
     }
     String currency = matcher.group(2);
     return Amount.builder()
-        .currency(currency == null ? defaultCurrency : new Currency(currency))
+        .currency(currency == null ? fallbackCurrency : new Currency(currency))
         .bigDecimal(new BigDecimal(matcher.group(1).replaceAll(SPACE, "")))
         .build();
   }
