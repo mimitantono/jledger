@@ -7,12 +7,11 @@ import com.company.jledger.model.FailConversion;
 import com.company.jledger.model.Transaction;
 import com.google.common.base.Splitter;
 import java.math.BigDecimal;
-import java.text.DateFormat;
-import java.text.ParseException;
-import java.text.SimpleDateFormat;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -24,12 +23,18 @@ import lombok.extern.log4j.Log4j;
 @RequiredArgsConstructor
 public class TransactionImporter {
 
-  private static final DateFormat localDateFormat = new SimpleDateFormat("yyyy-MM-dd");
+  private static final String SPACE = "[\\s\\u00A0\\u202F]";
+  /**
+   * A number, optionally with space-separated thousands, followed by an optional currency.
+   */
+  private static final Pattern AMOUNT = Pattern.compile(
+      "([+-]?\\d{1,3}(?:" + SPACE + "\\d{3})+(?:\\.\\d+)?|[+-]?[\\d.]+)"
+          + "(?:" + SPACE + "+([^\\s\\d]\\S*))?");
   private static Splitter SPLITTER = Splitter
       .on(Pattern.compile(",(?=(?:[^\"]*\"[^\"]*\")*[^\"]*$)"));
 
   private final Currency defaultCurrency;
-  private final DateFormat dateFormat;
+  private final DateTimeFormatter dateFormat;
 
   @Getter
   private final List<Transaction> transactions = new ArrayList<>();
@@ -47,7 +52,7 @@ public class TransactionImporter {
   }
 
 
-  private Transaction convert(String s) throws ParseException {
+  private Transaction convert(String s) {
     List<String> columns = SPLITTER.splitToList(s);
     LocalDate localDate = extractDate(columns.get(0));
     Account fromAccount = extractAccount(columns.get(2));
@@ -72,10 +77,14 @@ public class TransactionImporter {
   }
 
   private Amount extractAmount(String column) {
-    String[] split = column.split("\\s");
+    Matcher matcher = AMOUNT.matcher(column.trim());
+    if (!matcher.matches()) {
+      throw new IllegalArgumentException("Invalid amount: " + column);
+    }
+    String currency = matcher.group(2);
     return Amount.builder()
-        .currency(split.length == 1 ? defaultCurrency : new Currency(split[1]))
-        .bigDecimal(new BigDecimal(split[0]))
+        .currency(currency == null ? defaultCurrency : new Currency(currency))
+        .bigDecimal(new BigDecimal(matcher.group(1).replaceAll(SPACE, "")))
         .build();
   }
 
@@ -83,7 +92,7 @@ public class TransactionImporter {
     return new Account(column);
   }
 
-  private LocalDate extractDate(String column) throws ParseException {
-    return LocalDate.parse(localDateFormat.format(dateFormat.parse(column)));
+  private LocalDate extractDate(String column) {
+    return LocalDate.parse(column.trim(), dateFormat);
   }
 }

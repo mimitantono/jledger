@@ -3,6 +3,8 @@ package com.company.jledger.model;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import lombok.Builder;
 import lombok.Getter;
@@ -41,21 +43,29 @@ public class Transaction {
     return true;
   }
 
-  public Object[] getRow(Label label) {
+  /**
+   * Returns one row per side of the transaction that belongs to the label, so a transfer between two
+   * accounts under the same label yields both sides.
+   */
+  public List<Object[]> getRows(Label label) {
+    List<Object[]> rows = new ArrayList<>();
     if (fromAccount.hasLabel(label)) {
-      return new Object[]{
-          date.format(DateTimeFormatter.ISO_DATE),
-          description,
-          toAccount,
-          fromAmount};
+      rows.add(createRow(toAccount, fromAmount));
     }
     if (toAccount.hasLabel(label)) {
-      return new Object[]{
-          date.format(DateTimeFormatter.ISO_DATE),
-          description,
-          fromAccount,
-          toAmount};
+      rows.add(createRow(fromAccount, toAmount));
     }
-    throw new IllegalArgumentException("This should never happen");
+    if (rows.isEmpty()) {
+      throw new IllegalArgumentException("This should never happen");
+    }
+    return rows;
+  }
+
+  private Object[] createRow(Account counterAccount, Amount amount) {
+    return new Object[]{
+        date.format(DateTimeFormatter.ISO_DATE),
+        description,
+        counterAccount,
+        amount};
   }
 }
