@@ -56,7 +56,7 @@ class TransactionTest {
   }
 
   @Test
-  void getRowThrowsWhenLabelDoesNotMatchEitherAccount() {
+  void getRowsThrowsWhenLabelDoesNotMatchEitherAccount() {
     Transaction transaction = Transaction.builder()
         .date(LocalDate.of(2020, 1, 1))
         .description("Deposit")
@@ -67,7 +67,7 @@ class TransactionTest {
         .build();
 
     assertThrows(IllegalArgumentException.class,
-        () -> transaction.getRow(new Label("Expenses")));
+        () -> transaction.getRows(new Label("Expenses")));
   }
 
   private Amount amount(String value) {

@@ -16,7 +16,7 @@ public class ReportDecorator {
       Label label) {
     Object[][] cells = transactionMap.get(label)
         .stream()
-        .map(x -> x.getRow(label))
+        .flatMap(x -> x.getRows(label).stream())
         .toArray(Object[][]::new);
     TextTable textTable = new TextTable(Transaction.getColumnNames(), cells);
     textTable.setSort(0);
@@ -26,7 +26,7 @@ public class ReportDecorator {
   public void printBalances(List<AccountBalance> accountBalances) {
     Object[][] cells = accountBalances
         .stream()
-        .map(x-> new Object[]{x.getLabelNamespace(), x.getBigDecimal()})
+        .map(x-> new Object[]{x.getLabelNamespace(), x.getAmount()})
         .toArray(Object[][]::new);
     TextTable textTable = new TextTable(AccountBalance.getColumnNames(), cells);
     textTable.setSort(0);

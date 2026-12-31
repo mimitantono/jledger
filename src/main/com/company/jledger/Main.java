@@ -9,7 +9,8 @@ import com.company.jledger.utils.FileReader;
 import java.io.File;
 import java.io.IOException;
 import java.net.URISyntaxException;
-import java.text.SimpleDateFormat;
+import java.time.format.DateTimeFormatter;
+import java.time.format.ResolverStyle;
 import java.util.List;
 import java.util.concurrent.Callable;
 import lombok.extern.log4j.Log4j;
@@ -39,7 +40,7 @@ public class Main implements Callable<Integer> {
   public Integer call() throws Exception {
     FileReader fileReader = new FileReader(file);
     TransactionImporter transactionImporter = new TransactionImporter(new Currency("NOK"),
-        new SimpleDateFormat("dd.MM.yyyy"));
+        DateTimeFormatter.ofPattern("d.M.uuuu").withResolverStyle(ResolverStyle.STRICT));
     List<FailConversion> failConversions = transactionImporter
         .readTransactions(fileReader.readFile());
     if (failConversions.size() > 0) {
